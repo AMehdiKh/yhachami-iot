@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>app3 · Inception of Things</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #f5f4ed; color: #162e28; font: 16px/1.5 ui-monospace, monospace }
+    main { width: min(800px, 90%); margin: 10vh auto }
+    header, footer, section { display: flex; align-items: center; justify-content: space-between; gap: 1rem }
+    header, footer { font-size: .85rem }
+    header { border-bottom: 2px solid; padding-bottom: 1rem; letter-spacing: .06em }
+    header b { background: #ceef74; padding: .2rem .6rem }
+    h1, h2 { font-family: 'Trebuchet MS', sans-serif; letter-spacing: -.05em }
+    h1 { font-size: clamp(2.4rem, 7vw, 4.5rem); line-height: 1.1; margin: 3rem 0 2rem }
+    h2 { margin: 0; font-size: 1.8rem }
+    section { border-top: 1px solid #a8b3aa; padding: 1.5rem 0 }
+    p { margin: .4rem 0 0; overflow-wrap: anywhere; font-size: .9rem }
+    strong { font-size: .85rem; white-space: nowrap }
+    strong::before { content: '● '; color: #92876a }
+    [data-state="Online"]::before { color: #188456 }
+    [data-state="Offline"]::before { color: #c33b20 }
+    footer { border-top: 2px solid; padding-top: 1.5rem }
+    button { background: #162e28; color: white; padding: .75rem 1.2rem; font: inherit; border: none; cursor: pointer }
+    button:hover { background: #285f4e }
+    button:disabled { opacity: .65; cursor: wait }
+  </style>
+</head>
+<body>
+  <main>
+    <header>INCEPTION OF THINGS <b>app3</b></header>
+    <h1>Service status</h1>
+    <section id="app1">
+      <div><h2>app1</h2><p>HTTP echo</p></div>
+      <strong aria-live="polite">Checking</strong>
+    </section>
+    <section id="app2">
+      <div><h2>app2</h2><p>Responding Pod</p></div>
+      <strong aria-live="polite">Checking</strong>
+    </section>
+    <footer>
+      <span id="updated">Checking services…</span>
+      <button type="button">↻ Refresh</button>
+    </footer>
+  </main>
+  <script>
+    const button = document.querySelector('button');
+
+    // A failed request should only affect its own row.
+    async function check(app) {
+      const row = document.getElementById(app);
+      const status = row.querySelector('strong');
+      const detail = row.querySelector('p');
+      status.textContent = status.dataset.state = 'Checking';
+      try {
+        const response = await fetch('/api/' + app + '/', {
+          cache: 'no-store', signal: AbortSignal.timeout(7000)
+        });
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const body = await response.text();
+        if (app === 'app1') {
+          if (body.trim() !== 'app1') throw new Error('Unexpected echo response');
+          detail.textContent = 'Response: ' + body.trim();
+        } else {
+          const pod = body.match(/^Hostname:\s*(\S+)/m);
+          if (!pod) throw new Error('Missing Pod hostname');
+          detail.textContent = 'Pod: ' + pod[1];
+        }
+        status.textContent = status.dataset.state = 'Online';
+      } catch (error) {
+        status.textContent = status.dataset.state = 'Offline';
+        detail.textContent = error.message;
+      }
+    }
+
+    async function refresh() {
+      button.disabled = true;
+      await Promise.all([check('app1'), check('app2')]);
+      document.getElementById('updated').textContent =
+        'Last check ' + new Date().toLocaleTimeString();
+      button.disabled = false;
+    }
+
+    button.addEventListener('click', refresh);
+    refresh();
+  </script>
+</body>
+</html>
