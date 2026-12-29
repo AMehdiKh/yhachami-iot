@@ -7,9 +7,9 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/AMehdiKh/ael-khel-iot.git
+    repoURL: https://github.com/AMehdiKh/yhachami-iot.git
     targetRevision: main
-    path: .
+    path: p3/confs/app
 
   destination:
     server: https://kubernetes.default.svc
