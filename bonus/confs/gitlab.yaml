@@ -1,0 +1,78 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: gitlab
+  namespace: gitlab
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gitlab
+  namespace: gitlab
+spec:
+  selector:
+    app: gitlab
+  ports:
+    - port: 8181
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gitlab
+  namespace: gitlab
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  progressDeadlineSeconds: 1800
+  selector:
+    matchLabels:
+      app: gitlab
+  template:
+    metadata:
+      labels:
+        app: gitlab
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 90
+      containers:
+        - name: gitlab
+          image: gitlab/gitlab-ce:19.7.0-ce.0
+          env:
+            - name: GITLAB_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: gitlab-admin, key: password }
+            - name: GITLAB_OMNIBUS_CONFIG
+              value: |
+                external_url 'http://localhost:8181'
+                prometheus_monitoring['enable'] = false
+                gitlab_kas['enable'] = false
+                puma['worker_processes'] = 0
+                sidekiq['concurrency'] = 5
+                postgresql['shared_buffers'] = '128MB'
+                gitlab_rails['usage_ping_enabled'] = false
+                gitlab_rails['env'] = { 'MALLOC_CONF' => 'dirty_decay_ms:1000,muzzy_decay_ms:1000' }
+                gitaly['env'] = { 'MALLOC_CONF' => 'dirty_decay_ms:1000,muzzy_decay_ms:1000' }
+          readinessProbe:
+            exec:
+              command: [curl, -fsS, -m, "8", "http://127.0.0.1:8181/-/readiness?all=1"]
+            periodSeconds: 15
+            timeoutSeconds: 10
+          volumeMounts:
+            - { name: state, mountPath: /etc/gitlab, subPath: config }
+            - { name: state, mountPath: /var/opt/gitlab, subPath: data }
+            - { name: shm, mountPath: /dev/shm }
+      volumes:
+        - name: state
+          persistentVolumeClaim:
+            claimName: gitlab
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 256Mi

@@ -1,0 +1,25 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gitlab-playground
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gitlab-playground
+  template:
+    metadata:
+      labels:
+        app: gitlab-playground
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: playground
+          image: wil42/playground:v1
+          ports:
+            - name: http
+              containerPort: 8888
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http

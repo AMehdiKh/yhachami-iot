@@ -1,16 +1,12 @@
 #!/bin/bash
-
 set -euo pipefail
 
-PRIVATE_IFACE="enp0s8"
+apt-get update -qq
+DEBIAN_FRONTEND=noninteractive apt-get upgrade -y -qq
 
-export INSTALL_K3S_EXEC="--bind-address=${NODE_IP} --node-ip=${NODE_IP} --flannel-iface=${PRIVATE_IFACE}"
-curl -sfL https://get.k3s.io | sh -
+export INSTALL_K3S_EXEC="server --bind-address=$NODE_IP --node-ip=$NODE_IP --flannel-iface=enp0s8"
+curl -fsSL --retry 3 https://get.k3s.io | sh -
 
-echo "Waiting for K3s node token..."
-while [ ! -f /var/lib/rancher/k3s/server/node-token ]; do
-  sleep 2
-done
-
-cp /var/lib/rancher/k3s/server/node-token "${SHARED_DIR}/node-token"
-echo "Node token copied to ${SHARED_DIR}/node-token"
+kubectl wait --for=create "node/${HOSTNAME,,}" --timeout=120s
+kubectl wait --for=condition=Ready node --all --timeout=180s
+install -m 600 /var/lib/rancher/k3s/server/node-token "$SHARED_DIR/node-token"

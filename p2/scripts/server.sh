@@ -2,13 +2,14 @@
 
 set -euo pipefail
 
-PRIVATE_IFACE="enp0s8"
+apt-get update -qq
+DEBIAN_FRONTEND=noninteractive apt-get upgrade -y -qq
 
-export INSTALL_K3S_EXEC="--bind-address=${NODE_IP} --node-ip=${NODE_IP} --flannel-iface=${PRIVATE_IFACE}"
-curl -sfL https://get.k3s.io | sh -
+export INSTALL_K3S_EXEC="server --bind-address=$NODE_IP --node-ip=$NODE_IP --flannel-iface=enp0s8"
+curl -fsSL --retry 3 https://get.k3s.io | sh -
 
 echo "Waiting for K3s node to be ready..."
-for attempt in {1..60}; do
+for _ in {1..60}; do
   kubectl wait --for=condition=Ready node --all --timeout=0 --request-timeout=3s 2>/dev/null && exit 0
   sleep 2
 done

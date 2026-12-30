@@ -1,17 +1,18 @@
 #!/bin/bash
 set -euo pipefail
 
-PRIVATE_IFACE="enp0s8"
+apt-get update -qq
+DEBIAN_FRONTEND=noninteractive apt-get upgrade -y -qq
 
-echo "Waiting for K3s server token..."
-while [ ! -f "${SHARED_DIR}/node-token" ]; do
-  sleep 5
+token="$SHARED_DIR/node-token"
+for _ in {1..60}; do
+  [[ -s "$token" ]] && break
+  sleep 3
 done
+[[ -s "$token" ]] || { echo "Missing K3s token. Start the server first." >&2; exit 1; }
 
-export K3S_URL="https://${SERVER_IP}:6443"
-export K3S_TOKEN=$(cat "${SHARED_DIR}/node-token")
-
-export INSTALL_K3S_EXEC="--node-ip=${NODE_IP} --flannel-iface=${PRIVATE_IFACE}"
-curl -sfL https://get.k3s.io | sh -
-
-echo "K3s agent installed and joined the cluster"
+export K3S_URL="https://$SERVER_IP:6443"
+K3S_TOKEN=$(cat "$token")
+export K3S_TOKEN
+export INSTALL_K3S_EXEC="agent --node-ip=$NODE_IP --flannel-iface=enp0s8"
+curl -fsSL --retry 3 https://get.k3s.io | sh -

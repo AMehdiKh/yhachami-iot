@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: gitlab-playground
+spec:
+  selector:
+    app: gitlab-playground
+  ports:
+    - port: 8888
+      targetPort: http
